@@ -1231,7 +1231,7 @@ h4 {
 }
 
 /* ---------- Month grid ---------- */
-/* Scrolling list of months (FitNotes calendar); grows at both ends while scrolling. */
+/* Virtualised scrolling list of months (FitNotes calendar); renders only the months near the viewport. */
 .month-list {
   position: relative;
   overflow-y: auto;
@@ -1240,8 +1240,19 @@ h4 {
   background: var(--color-surface);
 }
 
+.month-list__canvas {
+  position: relative;
+}
+
+.month-list__item {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
 .month-list--screen {
   flex: 1;
+  min-height: 0;
   padding-bottom: var(--safe-bottom);
 }
 

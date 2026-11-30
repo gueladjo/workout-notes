@@ -1745,3 +1745,132 @@ test.describe('shared set editors', () => {
     await expect(page.getByRole('button', { name: 'Flat Barbell Bench Press 70 kg × 8 reps' })).toBeVisible();
   });
 });
+
+test('Calendar scrolls backwards without programmatic scrollTop jumps and keeps its month on resize', async ({
+  page,
+}) => {
+  await openApp(page);
+  await restoreFixture(page);
+  await page.goto('/#/calendar?date=2026-09-08');
+  await expect(page.locator('.month-list section[data-month="2026-09"]')).toBeVisible();
+
+  const readCalendar = () =>
+    page.evaluate(() => {
+      const list = document.querySelector<HTMLElement>('.month-list')!;
+      const listRect = list.getBoundingClientRect();
+      const sections = [...list.querySelectorAll<HTMLElement>('section[data-month]')];
+      let topMonth: string | null = null;
+      let topOffset = 0;
+      for (const s of sections) {
+        const r = s.getBoundingClientRect();
+        if (r.bottom > listRect.top + 10) {
+          topMonth = s.dataset.month ?? null;
+          topOffset = Math.round(r.top - listRect.top);
+          break;
+        }
+      }
+      return {
+        scrollTop: Math.round(list.scrollTop),
+        scrollHeight: Math.round(list.scrollHeight),
+        mountedCount: sections.length,
+        topMonth,
+        topOffset,
+      };
+    });
+
+  // Initial mount aligns the requested month cleanly at the top and mounts only a bounded slice.
+  await expect.poll(async () => (await readCalendar()).topMonth).toBe('2026-09');
+  const initial = await readCalendar();
+  expect(Math.abs(initial.topOffset)).toBeLessThanOrEqual(2);
+  expect(initial.mountedCount).toBeLessThanOrEqual(16);
+
+  // Spy on programmatic scrollTop writes during user scrolling: there must be none.
+  await page.evaluate(() => {
+    const list = document.querySelector<HTMLElement>('.month-list')!;
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    const w = window as unknown as { __scrollTopWrites: number };
+    w.__scrollTopWrites = 0;
+    Object.defineProperty(list, 'scrollTop', {
+      configurable: true,
+      get() {
+        return desc.get!.call(this);
+      },
+      set(v: number) {
+        w.__scrollTopWrites++;
+        desc.set!.call(this, v);
+      },
+    });
+  });
+
+  // Scroll backwards ~2 years using mouse wheel: scrollTop must never be overwritten by JS and DOM stays bounded.
+  const box = await page.locator('.month-list').boundingBox();
+  if (!box) throw new Error('month-list not laid out');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 30; i++) {
+    await page.mouse.wheel(0, -300);
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(200);
+  const afterScroll = await readCalendar();
+  expect(afterScroll.topMonth).toBeTruthy();
+  expect(afterScroll.topMonth! < '2025-01').toBe(true);
+  expect(afterScroll.topMonth! > '2024-01').toBe(true);
+  expect(afterScroll.mountedCount).toBeLessThanOrEqual(16);
+  const writesDuringScroll = await page.evaluate(
+    () => (window as unknown as { __scrollTopWrites: number }).__scrollTopWrites,
+  );
+  expect(writesDuringScroll).toBe(0);
+
+  // Rotating / resizing the viewport keeps the currently visible month anchored.
+  const beforeResize = afterScroll.topMonth!;
+  const prevSize = page.viewportSize()!;
+  await page.setViewportSize({ width: 640, height: prevSize.height });
+  await page.waitForTimeout(200);
+  const afterResize = await readCalendar();
+  expect(afterResize.topMonth).toBe(beforeResize);
+  await page.setViewportSize(prevSize);
+  await page.waitForTimeout(200);
+
+  // At the 25-year top boundary, rapid frames near scrollTop=0 (like iOS momentum/rubber-band)
+  // must not cascade backwards while scrolling is active, and once settled it extends smoothly
+  // while keeping the visible month anchored.
+  await page.evaluate(async () => {
+    const list = document.querySelector<HTMLElement>('.month-list')!;
+    const desc = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop')!;
+    for (let f = 0; f < 10; f++) {
+      desc.set!.call(list, Math.max(0, 450 - f * 50));
+      list.dispatchEvent(new Event('scroll'));
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+  });
+  const rightAfterEdgeBurst = await readCalendar();
+  // Still at the 25-year boundary (2001-09), not cascaded back another decade.
+  expect(rightAfterEdgeBurst.topMonth).toBe('2001-09');
+  // Once settled (after idle > 200 ms), the boundary extends cleanly while staying on 2001-09.
+  await expect.poll(async () => (await readCalendar()).scrollTop, { timeout: 2000 }).toBeGreaterThan(20_000);
+  const afterSettle = await readCalendar();
+  expect(afterSettle.topMonth).toBe('2001-09');
+
+  // Tapping Today jumps back to the current month.
+  await page.getByRole('button', { name: 'Today' }).click();
+  const todayYm = await page.evaluate(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
+  await expect.poll(async () => (await readCalendar()).topMonth).toBe(todayYm);
+
+  // Move Workout's compact DatePickerDialog positions itself on the workout's month inside <dialog>.
+  await page.goto('/#/workout/2026-09-08');
+  await page.getByRole('button', { name: 'More options' }).click();
+  await page.getByRole('menuitem', { name: 'Move Workout' }).click();
+  const picker = page.getByRole('dialog');
+  await expect(picker.getByRole('button', { name: '2026-09-08' })).toBeVisible();
+  const pickerTop = await page.evaluate(() => {
+    const list = document.querySelector<HTMLElement>('dialog[open] .month-list')!;
+    const listRect = list.getBoundingClientRect();
+    const s = list.querySelector<HTMLElement>('section[data-month="2026-09"]');
+    return s ? Math.round(s.getBoundingClientRect().top - listRect.top) : null;
+  });
+  expect(pickerTop).not.toBeNull();
+  expect(Math.abs(pickerTop!)).toBeLessThanOrEqual(2);
+});
