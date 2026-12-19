@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Dialog } from './Dialog';
 import { Button } from './Button';
 import { CheckboxIndicator } from './Toggle';
@@ -42,6 +42,9 @@ export function setFromEdit(
   return values && { ...set, ...values };
 }
 
+/** Ignore an accidental second tap on the same row (or its exercise header) within this window. */
+const RETOGGLE_GUARD_MS = 400;
+
 /**
  * FitNotes' Copy Sets dialog (also behind Copy Workout and Log All): each exercise as an uppercase
  * band with the checkbox that includes all its sets at the right, its sets as the History tab's
@@ -81,14 +84,29 @@ export function SetSelectionDialog({
   }
   if (!open && seenOpen) setSeenOpen(false);
 
-  const toggleSet = (key: string) =>
+  const lastSetToggle = useRef<Map<string, number>>(new Map());
+  const lastExerciseToggle = useRef<Map<number, number>>(new Map());
+  const close = () => {
+    lastSetToggle.current.clear();
+    lastExerciseToggle.current.clear();
+    onClose();
+  };
+
+  const toggleSet = (exerciseId: number, key: string, timeStamp: number) => {
+    if (timeStamp - (lastSetToggle.current.get(key) ?? -Infinity) < RETOGGLE_GUARD_MS) return;
+    lastSetToggle.current.set(key, timeStamp);
+    lastExerciseToggle.current.set(exerciseId, timeStamp);
     setChecked((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
-  const toggleExercise = (ex: SelectableExercise) =>
+  };
+  const toggleExercise = (ex: SelectableExercise, timeStamp: number) => {
+    if (timeStamp - (lastExerciseToggle.current.get(ex.exercise.id) ?? -Infinity) < RETOGGLE_GUARD_MS) return;
+    lastExerciseToggle.current.set(ex.exercise.id, timeStamp);
+    for (const s of ex.sets) lastSetToggle.current.set(s.key, timeStamp);
     setChecked((prev) => {
       const next = new Set(prev);
       const all = ex.sets.every((s) => next.has(s.key));
@@ -97,6 +115,7 @@ export function SetSelectionDialog({
         else next.add(s.key);
       return next;
     });
+  };
 
   const confirm = () => {
     const out: { exercise: ExerciseWithCategory; set: SelectableSet }[] = [];
@@ -114,18 +133,18 @@ export function SetSelectionDialog({
       }
     }
     onConfirm(out);
-    onClose();
+    close();
   };
 
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={close}
       title={title}
       flush
       actions={
         <>
-          <Button variant="text" onClick={onClose}>
+          <Button variant="text" onClick={close}>
             Cancel
           </Button>
           <Button variant="text" onClick={() => setEditing((e) => !e)}>
@@ -152,7 +171,7 @@ export function SetSelectionDialog({
               role="checkbox"
               aria-checked={allChecked}
               className="set-select__exercise"
-              onClick={() => toggleExercise(ex)}
+              onClick={(e) => toggleExercise(ex, e.timeStamp)}
             >
               <span className="set-select__name">{ex.exercise.name}</span>
               <CheckboxIndicator checked={allChecked} />
@@ -169,7 +188,7 @@ export function SetSelectionDialog({
                     aria-checked={isChecked}
                     aria-label={`Include set ${i + 1}`}
                     className="set-dialog__section-head set-select__head"
-                    onClick={() => toggleSet(s.key)}
+                    onClick={(e) => toggleSet(ex.exercise.id, s.key, e.timeStamp)}
                   >
                     <span className="set-dialog__section-name">Set {i + 1}</span>
                     <CheckboxIndicator checked={isChecked} />
@@ -187,7 +206,7 @@ export function SetSelectionDialog({
                   role="checkbox"
                   aria-checked={isChecked}
                   className="set-row set-select__set"
-                  onClick={() => toggleSet(s.key)}
+                  onClick={(e) => toggleSet(ex.exercise.id, s.key, e.timeStamp)}
                 >
                   <span className="set-row__value">
                     {cur ? (

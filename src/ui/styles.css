@@ -1857,9 +1857,14 @@ h4 {
 
 /* Copy Sets, Copy Workout, Log All (FitNotes' Copy Sets): the exercise as an uppercase band with
    the checkbox that includes all its sets at the right, then its sets as the History tab's
-   number/unit rows, no rule between them, each with its own checkbox under the band's. */
+   number/unit rows with subtle dividers and generous row height so rapid taps land cleanly. */
 .set-select + .set-select {
   border-top: 1px solid var(--color-divider);
+}
+
+.set-select .checkbox {
+  width: 24px;
+  height: 24px;
 }
 
 .set-select__exercise {
@@ -1867,7 +1872,7 @@ h4 {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
+  min-height: 52px;
   padding: 0 16px 0 20px;
   background: var(--color-surface-2);
   border-bottom: 1px solid var(--color-divider);
@@ -1893,8 +1898,12 @@ h4 {
 
 .set-select__set {
   border-bottom: none;
-  min-height: 48px;
+  min-height: 56px;
   padding: 0 16px 0 24px;
+}
+
+.set-select__set + .set-select__set {
+  border-top: 1px solid var(--color-divider);
 }
 
 .set-select__set:active {
@@ -1902,7 +1911,7 @@ h4 {
 }
 
 .set-select__set[aria-checked='false'] .set-row__value {
-  opacity: 0.42;
+  opacity: 0.35;
 }
 
 .set-select__invalid {

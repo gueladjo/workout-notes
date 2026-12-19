@@ -1110,18 +1110,28 @@ test('set-selection rows toggle across their full area without dead zones', asyn
   const setRows = dialog.locator('.set-select__set');
   await expect(setRows).toHaveCount(3);
 
-  // Each row is a full-height manipulation button (no 22px-only checkbox dead zone).
+  // Each row is a tall full-width manipulation button (no 22px-only checkbox dead zone).
   const firstBox = (await setRows.nth(0).boundingBox())!;
   const secondBox = (await setRows.nth(1).boundingBox())!;
-  expect(firstBox.height).toBeGreaterThanOrEqual(48);
+  expect(firstBox.height).toBeGreaterThanOrEqual(56);
   expect(await setRows.nth(0).evaluate((el) => getComputedStyle(el).touchAction)).toBe('manipulation');
 
-  // Clicking in the top-right and bottom-right padding around the visual checkbox toggles cleanly.
+  // Clicking in the top-right and bottom-right padding around the visual checkbox toggles cleanly,
+  // and an immediate accidental second tap on the same row is ignored while adjacent rows still toggle.
   await page.mouse.click(firstBox.x + firstBox.width - 4, firstBox.y + 4);
+  await page.mouse.click(firstBox.x + firstBox.width - 4, firstBox.y + firstBox.height - 4);
   await page.mouse.click(secondBox.x + secondBox.width - 4, secondBox.y + secondBox.height - 4);
   await expect(setRows.nth(0)).toHaveAttribute('aria-checked', 'false');
   await expect(setRows.nth(1)).toHaveAttribute('aria-checked', 'false');
   await expect(setRows.nth(2)).toHaveAttribute('aria-checked', 'true');
+
+  // Deliberately re-tapping the same row after the guard window toggles it back on.
+  await page.waitForTimeout(450);
+  await setRows.nth(0).click();
+  await expect(setRows.nth(0)).toHaveAttribute('aria-checked', 'true');
+  await page.waitForTimeout(450);
+  await setRows.nth(0).click();
+  await expect(setRows.nth(0)).toHaveAttribute('aria-checked', 'false');
 
   await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
   await expect(page.getByText('Copied 1 set')).toBeVisible();
