@@ -1101,6 +1101,32 @@ test('Copy Previous Workout picks the workout on the calendar first', async ({ p
   await expect(page.getByRole('button', { name: /Flat Barbell Bench Press 85 kg × 5 reps/ })).toBeVisible();
 });
 
+test('set-selection rows toggle across their full area without dead zones', async ({ page }) => {
+  await openApp(page);
+  await restoreFixture(page);
+  await page.goto('/#/calendar?date=2026-09-10&copy=1');
+  await page.getByRole('button', { name: '2026-09-08' }).click();
+  const dialog = page.getByRole('dialog');
+  const setRows = dialog.locator('.set-select__set');
+  await expect(setRows).toHaveCount(3);
+
+  // Each row is a full-height manipulation button (no 22px-only checkbox dead zone).
+  const firstBox = (await setRows.nth(0).boundingBox())!;
+  const secondBox = (await setRows.nth(1).boundingBox())!;
+  expect(firstBox.height).toBeGreaterThanOrEqual(48);
+  expect(await setRows.nth(0).evaluate((el) => getComputedStyle(el).touchAction)).toBe('manipulation');
+
+  // Clicking in the top-right and bottom-right padding around the visual checkbox toggles cleanly.
+  await page.mouse.click(firstBox.x + firstBox.width - 4, firstBox.y + 4);
+  await page.mouse.click(secondBox.x + secondBox.width - 4, secondBox.y + secondBox.height - 4);
+  await expect(setRows.nth(0)).toHaveAttribute('aria-checked', 'false');
+  await expect(setRows.nth(1)).toHaveAttribute('aria-checked', 'false');
+  await expect(setRows.nth(2)).toHaveAttribute('aria-checked', 'true');
+
+  await dialog.getByRole('button', { name: 'Copy', exact: true }).click();
+  await expect(page.getByText('Copied 1 set')).toBeVisible();
+});
+
 test('a distance goal keeps its distance when saved after a change of unit system', async ({ page }) => {
   await openApp(page);
   await page.goto('/#/settings');

@@ -17,7 +17,7 @@ import { listRoutineSectionGroups } from '@/db/repo/groups';
 import { androidColourToHex } from '@/domain/colour';
 import { Dialog, ConfirmDialog } from '@/ui/components/Dialog';
 import { Button, IconButton } from '@/ui/components/Button';
-import { Checkbox } from '@/ui/components/Toggle';
+import { CheckboxIndicator } from '@/ui/components/Toggle';
 import { Icon } from '@/ui/components/Icon';
 
 /**
@@ -242,24 +242,24 @@ function GroupEditor({
       <div className="field">
         <span className="field__label">Exercises</span>
         <div className="list" style={{ boxShadow: 'none', border: '1px solid var(--color-border)' }}>
-          {exercises.map((e) => (
-            <button
-              key={e.id}
-              className="list__item"
-              onClick={() =>
-                setIds((cur) => (cur.includes(e.id) ? cur.filter((x) => x !== e.id) : [...cur, e.id]))
-              }
-            >
-              <Checkbox
-                checked={ids.includes(e.id)}
-                onChange={() =>
+          {exercises.map((e) => {
+            const checked = ids.includes(e.id);
+            return (
+              <button
+                key={e.id}
+                type="button"
+                role="checkbox"
+                aria-checked={checked}
+                className="list__item"
+                onClick={() =>
                   setIds((cur) => (cur.includes(e.id) ? cur.filter((x) => x !== e.id) : [...cur, e.id]))
                 }
-                label={e.name}
-              />
-              <div className="list__text">{e.name}</div>
-            </button>
-          ))}
+              >
+                <CheckboxIndicator checked={checked} />
+                <div className="list__text">{e.name}</div>
+              </button>
+            );
+          })}
         </div>
       </div>
     </Dialog>

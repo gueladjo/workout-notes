@@ -29,7 +29,7 @@ import { MonthList, type DayMarker, type ScrollRequest } from '@/ui/components/M
 import { Dialog } from '@/ui/components/Dialog';
 import { SetSelectionDialog, type SelectableExercise } from '@/ui/components/SetSelectionDialog';
 import { WorkoutView } from '@/ui/components/WorkoutView';
-import { Checkbox } from '@/ui/components/Toggle';
+import { CheckboxIndicator } from '@/ui/components/Toggle';
 import { Icon } from '@/ui/components/Icon';
 import { useToast } from '@/ui/components/Toast';
 import type { Workout } from '@/db/types';
@@ -327,22 +327,16 @@ export function CalendarScreen() {
                 ]}
               />
             </div>
-            {categories.map((c) => (
-              <button
-                key={c.id}
-                className="list__item"
-                onClick={() =>
-                  setCategoryFilter((cur) => {
-                    const n = new Set(cur);
-                    if (n.has(c.id)) n.delete(c.id);
-                    else n.add(c.id);
-                    return n;
-                  })
-                }
-              >
-                <Checkbox
-                  checked={categoryFilter.has(c.id)}
-                  onChange={() =>
+            {categories.map((c) => {
+              const checked = categoryFilter.has(c.id);
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  className="list__item"
+                  onClick={() =>
                     setCategoryFilter((cur) => {
                       const n = new Set(cur);
                       if (n.has(c.id)) n.delete(c.id);
@@ -350,12 +344,13 @@ export function CalendarScreen() {
                       return n;
                     })
                   }
-                  label={c.name}
-                />
-                <span className="swatch" style={{ background: androidColourToHex(c.colour) }} />
-                <div className="list__text">{c.name}</div>
-              </button>
-            ))}
+                >
+                  <CheckboxIndicator checked={checked} />
+                  <span className="swatch" style={{ background: androidColourToHex(c.colour) }} />
+                  <div className="list__text">{c.name}</div>
+                </button>
+              );
+            })}
             <div className="list__header">Exercise filter</div>
             <button
               className="list__item"

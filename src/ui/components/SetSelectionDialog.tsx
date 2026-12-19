@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Dialog } from './Dialog';
 import { Button } from './Button';
-import { Checkbox } from './Toggle';
+import { CheckboxIndicator } from './Toggle';
 import { useToast } from './Toast';
 import { SetFields, readSetEdit, setEditFrom, type SetEdit } from './SetFields';
 import { SetValues } from './SetValues';
@@ -144,31 +144,36 @@ export function SetSelectionDialog({
       )}
       {exercises.map((ex) => {
         const wu = weightUnitFor(ex.exercise, settings);
+        const allChecked = ex.sets.every((s) => checked.has(s.key));
         return (
           <div key={ex.exercise.id} className="set-select">
-            <div className="set-select__exercise">
-              <button className="set-select__name" onClick={() => toggleExercise(ex)}>
-                {ex.exercise.name}
-              </button>
-              <Checkbox
-                checked={ex.sets.every((s) => checked.has(s.key))}
-                onChange={() => toggleExercise(ex)}
-                label={ex.exercise.name}
-              />
-            </div>
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={allChecked}
+              className="set-select__exercise"
+              onClick={() => toggleExercise(ex)}
+            >
+              <span className="set-select__name">{ex.exercise.name}</span>
+              <CheckboxIndicator checked={allChecked} />
+            </button>
             {ex.sets.map((s, i) => {
               const edit = edits.get(s.key);
               const cur = setFromEdit(s, edit, wu, settings.metric);
+              const isChecked = checked.has(s.key);
               return editing ? (
                 <section key={s.key} className="set-dialog__section">
-                  <div className="set-dialog__section-head set-select__head">
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={isChecked}
+                    aria-label={`Include set ${i + 1}`}
+                    className="set-dialog__section-head set-select__head"
+                    onClick={() => toggleSet(s.key)}
+                  >
                     <span className="set-dialog__section-name">Set {i + 1}</span>
-                    <Checkbox
-                      checked={checked.has(s.key)}
-                      onChange={() => toggleSet(s.key)}
-                      label={`Include set ${i + 1}`}
-                    />
-                  </div>
+                    <CheckboxIndicator checked={isChecked} />
+                  </button>
                   <SetFields
                     exercise={ex.exercise}
                     edit={edit ?? setEditFrom(s, wu, settings.metric)}
@@ -176,20 +181,23 @@ export function SetSelectionDialog({
                   />
                 </section>
               ) : (
-                <div key={s.key} className="set-row set-select__set">
-                  <button className="set-row__value" onClick={() => toggleSet(s.key)}>
+                <button
+                  key={s.key}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={isChecked}
+                  className="set-row set-select__set"
+                  onClick={() => toggleSet(s.key)}
+                >
+                  <span className="set-row__value">
                     {cur ? (
                       <SetValues set={cur} typeId={ex.exercise.typeId} weightUnit={wu} settings={settings} />
                     ) : (
                       <span className="set-select__invalid">Invalid values</span>
                     )}
-                  </button>
-                  <Checkbox
-                    checked={checked.has(s.key)}
-                    onChange={() => toggleSet(s.key)}
-                    label={`Include set ${i + 1}`}
-                  />
-                </div>
+                  </span>
+                  <CheckboxIndicator checked={isChecked} />
+                </button>
               );
             })}
           </div>

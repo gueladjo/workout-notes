@@ -113,8 +113,9 @@ fresh database starts in kilograms unless the locale is `en-US`, see `defaultMet
   tab; the set-row trophy opens that rep count's record history; Stats' Workout period shows and
   computes the same date; distance goals show current progress in the goal's unit, weighted timed
   History day popups include Max Weight, and the estimated 1RM rep cap applies across Records,
-  Stats, Goals and History; Copy Previous Workout picks the workout on the calendar first, and
-  entering copy mode by URL forgets the day tapped in the popup; the custom unit dialog starts
+  Stats, Goals and History; Copy Previous Workout picks the workout on the calendar first,
+  set-selection rows toggle across their full area without dead zones, and entering copy mode by URL
+  forgets the day tapped in the popup; the custom unit dialog starts
   empty and the Calendar exercise filter shows the current filter when reopened; the body graph day
   popup hides disabled measurements; the graph y-axis shows time ticks as minutes:seconds; Log All
   on today returns to the Home route; Share Workout Copy handles a denied clipboard with a toast,
