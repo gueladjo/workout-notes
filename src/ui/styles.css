@@ -1857,7 +1857,7 @@ h4 {
 
 /* Copy Sets, Copy Workout, Log All (FitNotes' Copy Sets): the exercise as an uppercase band with
    the checkbox that includes all its sets at the right, then its sets as the History tab's
-   number/unit rows with subtle dividers and generous row height so rapid taps land cleanly. */
+   number/unit rows, no rule between them, each with its own checkbox under the band's. */
 .set-select + .set-select {
   border-top: 1px solid var(--color-divider);
 }
@@ -1900,10 +1900,6 @@ h4 {
   border-bottom: none;
   min-height: 56px;
   padding: 0 16px 0 24px;
-}
-
-.set-select__set + .set-select__set {
-  border-top: 1px solid var(--color-divider);
 }
 
 .set-select__set:active {
